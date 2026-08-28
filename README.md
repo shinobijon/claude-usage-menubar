@@ -176,3 +176,7 @@ install.sh / uninstall.sh
 ```
 
 No dependencies beyond the Swift toolchain in Command Line Tools.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Use it, change it, ship it.
