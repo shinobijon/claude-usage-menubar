@@ -170,9 +170,13 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.toolTip = "Claude usage remaining"
 
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+        rebuildMenu()
+
+        let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             self?.refresh()
         }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     // MARK: Menu bar title
@@ -247,7 +251,7 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Menu
 
-    func menuWillOpen(_ menu: NSMenu) {
+    func menuNeedsUpdate(_ menu: NSMenu) {
         refresh()
         rebuildMenu()
     }
@@ -301,7 +305,14 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         breakdownItem.state = showBreakdown ? .on : .off
         menu.addItem(breakdownItem)
 
-        let quit = NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(
+            title: "Quit",
+            action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q"
+        )
+        // Target NSApp explicitly: with no key window there is no responder
+        // chain to resolve terminate(_:) through.
+        quit.target = NSApp
         menu.addItem(quit)
     }
 
@@ -397,6 +408,9 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             print("menubar: --%")
         }
         print("model:   \(reading?.model ?? "unknown")")
+        let hook = responds(to: Selector(("menuNeedsUpdate:")))
+        print("delegate: menuNeedsUpdate: \(hook ? "registered" : "MISSING — menu will not populate")")
+        print("timer:   \(timer?.isValid == true ? "valid" : "not started (dump exits before launch)")")
         print("menu:")
         rebuildMenu()
         for item in menu.items {
