@@ -10,12 +10,12 @@ rm -rf "$BUILD"
 mkdir -p "$APP/Contents/MacOS" "$BUILD/bin"
 
 echo "==> claude-usage-tap"
-swiftc -O \
+swiftc -O -warnings-as-errors \
   -o "$BUILD/bin/claude-usage-tap" \
   Sources/tap/main.swift
 
 echo "==> ClaudeUsage.app"
-swiftc -O \
+swiftc -O -warnings-as-errors \
   -framework AppKit \
   -o "$APP/Contents/MacOS/ClaudeUsage" \
   Sources/menubar/main.swift

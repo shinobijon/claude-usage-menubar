@@ -347,10 +347,12 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let remaining = window.remainingPercentage
             let item = NSMenuItem(title: "\(label)   \(Format.percent(remaining)) left", action: nil, keyEquivalent: "")
             item.isEnabled = false
-            item.attributedTitle = NSAttributedString(string: item.title, attributes: [
-                .font: NSFont.menuFont(ofSize: 13),
-                .foregroundColor: color(for: remaining),
-            ])
+            var attributes: [NSAttributedString.Key: Any] = [.font: NSFont.menuFont(ofSize: 13)]
+            // Must be omitted rather than set to nil: a boxed optional here
+            // makes AppKit call colour selectors on it while laying the menu
+            // out, which throws and takes the app down.
+            if let color = color(for: remaining) { attributes[.foregroundColor] = color }
+            item.attributedTitle = NSAttributedString(string: item.title, attributes: attributes)
             menu.addItem(item)
             if let resets = window.resetsAt {
                 menu.addItem(caption("resets \(Format.clock(resets)), \(Format.countdown(to: resets))"))
@@ -462,7 +464,7 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             print("menubar: --%")
         }
         print("model:   \(reading?.model ?? "unknown")")
-        let hook = responds(to: Selector(("menuNeedsUpdate:")))
+        let hook = responds(to: #selector(NSMenuDelegate.menuNeedsUpdate(_:)))
         print("delegate: menuNeedsUpdate: \(hook ? "registered" : "MISSING — menu will not populate")")
         print("timer:   \(timer?.isValid == true ? "valid" : "not started (dump exits before launch)")")
         print("menu:")
