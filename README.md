@@ -132,10 +132,13 @@ Two other honest gaps, both inherited from the source:
 you is the one to watch. A small `5h` / `7d` marker says which one is showing.
 Pin one window instead via **Show in menu bar**.
 
-Colour is the only other signal: white above 25% left, orange at 25%, red at
-10%, dimmed when stale. Those are dynamic colours resolved at draw time, so
-they follow the menu bar into light mode instead of being baked against
-whichever appearance happened to be current when the string was built.
+Colour is the only other signal, and only for warnings: orange at 25% left,
+red at 10%. Above that the number carries no colour attribute at all, so the
+menu bar draws it in the same colour as the clock and the battery — in either
+light or dark mode, without the app trying to guess which one it is in.
+
+Staleness is stated in words in the menu and the tooltip rather than by dimming
+the number, which only made it hard to read.
 
 ## Keeping your existing statusline
 

@@ -147,20 +147,13 @@ enum Format {
 /// Pure white rather than `labelColor` because labelColor carries ~85% alpha,
 /// and over the translucent bar that reads as grey rather than white.
 enum BarColor {
-    static func dynamic(dark: NSColor, light: NSColor) -> NSColor {
-        NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-        }
-    }
-
-    /// The number itself.
-    static let primary = dynamic(dark: .white, light: .black)
-
-    /// The 5h/7d marker, and any state that means "this is not a live figure".
-    static let dimmed = dynamic(
-        dark: NSColor(white: 1, alpha: 0.55),
-        light: NSColor(white: 0, alpha: 0.55)
-    )
+    /// The 5h/7d marker: the menu bar's own text colour, eased back so the
+    /// marker reads as secondary to the number without becoming faint.
+    ///
+    /// `labelColor` is itself a dynamic colour, so AppKit resolves it against
+    /// the button's appearance when it draws rather than against whatever
+    /// happened to be current when the string was built.
+    static let marker = NSColor.labelColor.withAlphaComponent(0.75)
 }
 
 final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -233,18 +226,20 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func color(for remaining: Double) -> NSColor {
-        if isStale { return BarColor.dimmed }
+    /// `nil` means "let the menu bar decide", which is what keeps the number
+    /// the same colour as every other item in the bar. Only the warning
+    /// thresholds override it.
+    private func color(for remaining: Double) -> NSColor? {
         if remaining <= 10 { return .systemRed }
         if remaining <= 25 { return .systemOrange }
-        return BarColor.primary
+        return nil
     }
 
     private func refresh() {
         reading = Loader.load()
 
         guard let (window, marker) = headline() else {
-            statusItem.button?.attributedTitle = title("--%", color: BarColor.dimmed, marker: "")
+            statusItem.button?.attributedTitle = title("--%", color: nil, marker: "")
             statusItem.button?.toolTip = "No Claude usage data yet — see the menu"
             return
         }
@@ -261,18 +256,21 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Monospaced digits so the width doesn't jitter as the number changes.
-    private func title(_ text: String, color: NSColor, marker: String) -> NSAttributedString {
+    private func title(_ text: String, color: NSColor?, marker: String) -> NSAttributedString {
         let result = NSMutableAttributedString()
         if !marker.isEmpty {
             result.append(NSAttributedString(string: marker + " ", attributes: [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
-                .foregroundColor: BarColor.dimmed,
+                .foregroundColor: BarColor.marker,
             ]))
         }
-        result.append(NSAttributedString(string: text, attributes: [
+        var attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular),
-            .foregroundColor: color,
-        ]))
+        ]
+        // No .foregroundColor for the normal case — the button's default is
+        // exactly what the clock and battery use.
+        if let color { attributes[.foregroundColor] = color }
+        result.append(NSAttributedString(string: text, attributes: attributes))
         return result
     }
 
@@ -422,6 +420,35 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // `ClaudeUsage --dump` prints what the menu bar and menu would currently
     // show, without starting the UI. Verification and bug reports both need it.
 
+    /// Reports the live button state. The rendered weight of the title depends
+    /// on more than the colour, so measure rather than assume.
+    func probe() {
+        refresh()
+        guard let button = statusItem.button else { print("no button"); return }
+        print("isEnabled:        \(button.isEnabled)")
+        print("appearsDisabled:  \(button.appearsDisabled)")
+        print("alphaValue:       \(button.alphaValue)")
+        print("contentTintColor: \(button.contentTintColor?.description ?? "nil")")
+        print("effectiveAppearance: \(button.effectiveAppearance.name.rawValue)")
+        guard let attributed = button.attributedTitle as NSAttributedString?, attributed.length > 0 else {
+            print("no attributed title"); return
+        }
+        print("title:            \"\(attributed.string)\"")
+        attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length)) { attrs, range, _ in
+            let piece = (attributed.string as NSString).substring(with: range)
+            let font = attrs[.font] as? NSFont
+            let color = attrs[.foregroundColor] as? NSColor
+            var described = "unresolved"
+            if let color, let rgb = color.usingColorSpace(.deviceRGB) {
+                described = String(format: "rgb(%d,%d,%d) alpha=%.2f",
+                    Int(rgb.redComponent * 255), Int(rgb.greenComponent * 255),
+                    Int(rgb.blueComponent * 255), rgb.alphaComponent)
+            }
+            print("  segment \"\(piece)\"  font=\(font?.fontName ?? "?") \(font?.pointSize ?? 0)pt  \(described)")
+        }
+        print("system menu bar font for comparison: \(NSFont.menuBarFont(ofSize: 0).fontName) \(NSFont.menuBarFont(ofSize: 0).pointSize)pt")
+    }
+
     func dump() {
         reading = Loader.load()
         print("cache:   \(Loader.url.path)")
@@ -465,6 +492,11 @@ let app = NSApplication.shared
 let controller = UsageController()
 app.delegate = controller
 app.setActivationPolicy(.accessory)
+
+if CommandLine.arguments.contains("--probe") {
+    controller.probe()
+    exit(0)
+}
 
 if CommandLine.arguments.contains("--dump") {
     controller.dump()
