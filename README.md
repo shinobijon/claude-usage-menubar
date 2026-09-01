@@ -132,8 +132,10 @@ Two other honest gaps, both inherited from the source:
 you is the one to watch. A small `5h` / `7d` marker says which one is showing.
 Pin one window instead via **Show in menu bar**.
 
-Colour is the only other signal: normal above 25% left, orange at 25%, red at
-10%, grey when stale.
+Colour is the only other signal: white above 25% left, orange at 25%, red at
+10%, dimmed when stale. Those are dynamic colours resolved at draw time, so
+they follow the menu bar into light mode instead of being baked against
+whichever appearance happened to be current when the string was built.
 
 ## Keeping your existing statusline
 

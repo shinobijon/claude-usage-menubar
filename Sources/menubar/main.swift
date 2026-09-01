@@ -136,6 +136,33 @@ enum Format {
 
 // MARK: - App
 
+/// Menu bar colours resolved at draw time.
+///
+/// A colour baked into an attributed string is resolved against whatever
+/// appearance happens to be current when the string is built, which is not
+/// the menu bar's. That is how `labelColor` ends up drawing near-black on a
+/// dark menu bar — the "grey" people report. A dynamic colour defers the
+/// choice until AppKit draws, so it always matches the bar.
+///
+/// Pure white rather than `labelColor` because labelColor carries ~85% alpha,
+/// and over the translucent bar that reads as grey rather than white.
+enum BarColor {
+    static func dynamic(dark: NSColor, light: NSColor) -> NSColor {
+        NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+        }
+    }
+
+    /// The number itself.
+    static let primary = dynamic(dark: .white, light: .black)
+
+    /// The 5h/7d marker, and any state that means "this is not a live figure".
+    static let dimmed = dynamic(
+        dark: NSColor(white: 1, alpha: 0.55),
+        light: NSColor(white: 0, alpha: 0.55)
+    )
+}
+
 final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
@@ -207,17 +234,17 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func color(for remaining: Double) -> NSColor {
-        if isStale { return .tertiaryLabelColor }
+        if isStale { return BarColor.dimmed }
         if remaining <= 10 { return .systemRed }
         if remaining <= 25 { return .systemOrange }
-        return .labelColor
+        return BarColor.primary
     }
 
     private func refresh() {
         reading = Loader.load()
 
         guard let (window, marker) = headline() else {
-            statusItem.button?.attributedTitle = title("--%", color: .tertiaryLabelColor, marker: "")
+            statusItem.button?.attributedTitle = title("--%", color: BarColor.dimmed, marker: "")
             statusItem.button?.toolTip = "No Claude usage data yet — see the menu"
             return
         }
@@ -239,7 +266,7 @@ final class UsageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !marker.isEmpty {
             result.append(NSAttributedString(string: marker + " ", attributes: [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
-                .foregroundColor: NSColor.tertiaryLabelColor,
+                .foregroundColor: BarColor.dimmed,
             ]))
         }
         result.append(NSAttributedString(string: text, attributes: [
